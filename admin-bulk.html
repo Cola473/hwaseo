@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1024, initial-scale=1.0" />
+  <title>게시글 일괄 등록 | 화서문화유산연구원 관리자</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="admin.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { background:#f4f6f9; }
+    .bulk-wrap { max-width:1200px; margin:0 auto; padding:32px 24px 80px; }
+    .bulk-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; }
+    .bulk-head h1 { font-size:1.5rem; color:var(--color-navy); }
+    .bulk-head a { font-size:.88rem; color:var(--color-gray-dk); }
+    .card { background:#fff; border:1px solid var(--color-border); border-radius:8px; padding:24px; margin-bottom:20px; }
+    .card h2 { font-size:1.05rem; color:var(--color-navy); margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+    .step { display:inline-flex; width:24px; height:24px; border-radius:50%; background:var(--color-navy); color:#fff; font-size:.8rem; align-items:center; justify-content:center; }
+    .card p.desc { font-size:.88rem; color:var(--color-gray-dk); line-height:1.7; margin-bottom:12px; }
+    .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    .btn { padding:9px 18px; border-radius:6px; border:1px solid var(--color-navy); background:#fff; color:var(--color-navy); font-size:.88rem; cursor:pointer; font-family:inherit; }
+    .btn:hover { background:#eef3f9; }
+    .btn.primary { background:var(--color-navy); color:#fff; }
+    .btn.primary:hover { background:var(--color-navy-mid); }
+    .btn:disabled { opacity:.45; cursor:not-allowed; }
+    .drop { border:2px dashed #b8c4d4; border-radius:8px; padding:28px; text-align:center; color:var(--color-gray-dk); font-size:.9rem; cursor:pointer; background:#fafbfd; }
+    .drop.over { border-color:var(--color-navy); background:#eef3f9; }
+    .drop strong { color:var(--color-navy); }
+    .summary { font-size:.88rem; margin:10px 0 0; color:var(--color-gray-dk); }
+    .summary b { color:var(--color-navy); }
+    table.preview { width:100%; border-collapse:collapse; font-size:.82rem; margin-top:12px; }
+    table.preview th, table.preview td { border-bottom:1px solid #e6e9ee; padding:8px 6px; text-align:left; vertical-align:top; }
+    table.preview th { background:#f0f3f7; color:var(--color-navy); font-weight:600; position:sticky; top:0; }
+    table.preview td.content div { max-width:320px; color:var(--color-gray-dk); white-space:pre-line; overflow:hidden; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
+    tr.err td { background:#fff3f3; }
+    tr.warn td { background:#fffbea; }
+    .msg-err { color:#c00; font-size:.78rem; }
+    .msg-warn { color:#a06b00; font-size:.78rem; }
+    .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:.75rem; background:#e8f0fe; color:var(--color-navy); }
+    .tag.notice { background:#fde8e8; color:#c00; }
+    .preview-box { max-height:520px; overflow:auto; border:1px solid #e6e9ee; border-radius:6px; }
+    .opt { font-size:.88rem; display:flex; gap:6px; align-items:center; }
+    #log { font-family:ui-monospace,Consolas,monospace; font-size:.8rem; background:#0f1b2b; color:#cfe1ff; padding:14px; border-radius:6px; max-height:260px; overflow:auto; white-space:pre-wrap; display:none; margin-top:12px; }
+    .progress { height:8px; background:#e6e9ee; border-radius:4px; overflow:hidden; margin-top:12px; display:none; }
+    .progress > div { height:100%; width:0; background:var(--color-green); transition:width .2s; }
+    .login-need { text-align:center; padding:60px 20px; }
+    .login-need p { margin-bottom:16px; color:var(--color-gray-dk); }
+    .files-list { font-size:.8rem; color:var(--color-gray-dk); margin-top:8px; max-height:90px; overflow:auto; }
+    code { background:#f0f3f7; padding:1px 5px; border-radius:3px; font-size:.82rem; }
+  </style>
+</head>
+<body>
+<div class="bulk-wrap">
+  <div class="bulk-head">
+    <h1>📦 게시글 일괄 등록</h1>
+    <a href="admin.html">← 관리자 페이지로</a>
+  </div>
+
+  <div id="need-login" class="card login-need" style="display:none;">
+    <p>관리자 로그인이 필요합니다. 관리자 페이지에서 로그인한 뒤 다시 열어주세요.</p>
+    <a class="btn primary" href="admin.html">관리자 로그인</a>
+  </div>
+
+  <div id="bulk-main" style="display:none;">
+    <div class="card">
+      <h2><span class="step">1</span>엑셀 양식 받기</h2>
+      <p class="desc">
+        양식의 한 줄이 게시글 1건입니다. 열: <code>게시판</code> <code>제목</code> <code>날짜</code> <code>작성자</code> <code>공지</code> <code>내용</code> <code>첨부파일</code><br>
+        · 게시판: 지표조사 / 발굴조사 / 학술연구용역 / 발간보고서 / 학계소식 / 자유게시판 / 공지사항<br>
+        · 날짜: 2026.12.10 · 2026-12-10 형식 모두 가능 (비우면 오늘) · 공지: Y 이면 상단 고정 공지<br>
+        · 첨부파일: 파일 이름을 쉼표(,)로 구분해 적고, 아래 3단계에서 실제 파일을 함께 선택하세요.
+      </p>
+      <button class="btn" id="btn-template">⬇ 엑셀 양식 다운로드</button>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">2</span>작성한 엑셀(또는 CSV) 올리기</h2>
+      <div class="drop" id="drop-sheet"><strong>엑셀/CSV 파일</strong>을 끌어놓거나 클릭해서 선택</div>
+      <input type="file" id="input-sheet" accept=".xlsx,.xls,.csv" style="display:none;" />
+      <div class="summary" id="sheet-summary"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">3</span>첨부파일 선택 <span style="font-weight:400;font-size:.82rem;color:var(--color-gray);">(첨부가 있을 때만)</span></h2>
+      <div class="drop" id="drop-files"><strong>첨부파일 여러 개</strong>를 한꺼번에 끌어놓거나 클릭해서 선택 · 엑셀의 파일 이름과 자동으로 연결됩니다</div>
+      <input type="file" id="input-files" multiple style="display:none;" />
+      <div class="row" style="margin-top:8px;">
+        <button class="btn" id="btn-folder">📁 폴더째 선택</button>
+        <button class="btn" id="btn-clear-files">선택 초기화</button>
+      </div>
+      <input type="file" id="input-folder" webkitdirectory multiple style="display:none;" />
+      <div class="files-list" id="files-list"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">4</span>미리보기 확인 후 등록</h2>
+      <div class="row" style="margin-bottom:8px;">
+        <label class="opt"><input type="radio" name="order" value="top" checked /> 새 글을 목록 맨 위에 추가</label>
+        <label class="opt"><input type="radio" name="order" value="date" /> 날짜에 맞는 위치에 끼워넣기 (예전 글 옮겨올 때)</label>
+      </div>
+      <div class="summary" id="preview-summary">엑셀을 올리면 여기에 미리보기가 표시됩니다.</div>
+      <div class="preview-box" id="preview-box" style="display:none;">
+        <table class="preview">
+          <thead><tr><th>#</th><th>게시판</th><th>제목</th><th>날짜</th><th>작성자</th><th>내용</th><th>첨부</th><th>확인</th></tr></thead>
+          <tbody id="preview-body"></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:16px;">
+        <button class="btn primary" id="btn-upload" disabled>🚀 일괄 등록하기</button>
+        <span class="summary" id="upload-hint" style="margin:0;"></span>
+      </div>
+      <div class="progress" id="progress"><div></div></div>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="github-api.js"></script>
+<script src="admin-bulk.js"></script>
+</body>
+</html>
